@@ -97,8 +97,8 @@ Important:
 | Area | Endpoints |
 |---|---|
 | Auth | `GET /oauth/token` |
-| Folders | `POST /folders/list/{id}`, `POST /folders/files/{id}`, `GET /folders/info/{id}`, `POST /folders/getpath`, `POST /folders/create/{id}`, `POST /folders/createpath`, `PATCH /folders/rename/{id}`, `DELETE /folders/delete/{id}` |
-| Files | `POST /files/upload`, `GET /files/info/{id}`, `GET /files/download/{id}`, `PATCH /files/rename/{id}`, `DELETE /files/delete/{id}` |
+| Folders | `POST /folders/list/{id}`, `POST /folders/files/{id}`, `GET /folders/info/{id}`, `POST /folders/getpath`, `POST /folders/create/{id}`, `POST /folders/createpath`, `PATCH /folders/rename/{id}`, `POST /folders/move`, `DELETE /folders/delete/{id}` |
+| Files | `POST /files/upload`, `GET /files/info/{id}`, `GET /files/download/{id}`, `PATCH /files/rename/{id}`, `POST /files/move`, `DELETE /files/delete/{id}` |
 | Search | `POST /search` |
 | Users | `GET /users`, `POST /user`, `GET/PATCH/DELETE /user/{id}`, `POST /user/invite` |
 | Permissions | `PATCH /permissions` |
@@ -107,6 +107,7 @@ Notes:
 - `/folders/list/0` is the root folder.
 - Lists are paginated with the `Page` body parameter.
 - Deleted files and folders go to the account's recycle bin.
+- Move uses a JSON body with string ids: `{"idFolder":"…","targetIdFolder":"…"}` (folders) or `{"idFile":"…","targetIdFolder":"…"}` (files). The root id is the string `"0"` (folders can be moved to the root; files can not).
 
 ## About Dataprius
 
