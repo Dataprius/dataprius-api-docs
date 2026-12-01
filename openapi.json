@@ -1287,7 +1287,7 @@
 										"value": {
 											"error": {
 												"error_code": "ERROR_MOVE_MATCHING",
-												"error_message": "Error moving folder. There are matching folders in the destination folder."
+												"error_message": "Error moving folder. There are matching files in the destination folder."
 											}
 										}
 									}
