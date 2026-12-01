@@ -1019,6 +1019,291 @@
 				]
 			}
 		},
+		"/folders/move": {
+			"post": {
+				"summary": "Move folder",
+				"operationId": "post-folders-move",
+				"description": "Move a folder, with all its subfolders and files, into another folder or into the root.\n\nBoth ids must be sent as **strings**. The root folder id is the string `\"0\"` (the number `0` is rejected with 400).\n\nThe root folder can not be moved. A folder can not be moved onto itself, into the folder where it already is, or into one of its own subfolders.\n\nIf the destination already contains a folder with the same name, both folders are **merged**: the files and subfolders of the moved folder go into the existing one, and the moved folder disappears. The response then returns the folder that remains in the destination, whose ID is the one of the destination folder, not the one you sent. If both folders contain a file with the same name, nothing is moved and the error ERROR_MOVE_MATCHING is returned.\n\nFolders deleted go to the recycle bin of the Dataprius account; moving does not delete anything.\n",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"idFolder": {
+										"type": "string",
+										"description": "ID of the folder to move.",
+										"example": "X3lXnB"
+									},
+									"targetIdFolder": {
+										"type": "string",
+										"description": "ID of the destination folder. Use \"0\" for the root.",
+										"example": "A9kPq2"
+									}
+								},
+								"required": [
+									"idFolder",
+									"targetIdFolder"
+								]
+							},
+							"examples": {
+								"Move to a folder": {
+									"value": {
+										"idFolder": "X3lXnB",
+										"targetIdFolder": "A9kPq2"
+									}
+								},
+								"Move to the root": {
+									"value": {
+										"idFolder": "X3lXnB",
+										"targetIdFolder": "0"
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Folder moved. Returns the folder in its new location (when merged, the folder that remains in the destination).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"ID": {
+														"type": "string"
+													},
+													"Parent": {
+														"type": [
+															"string",
+															"integer"
+														],
+														"description": "Parent folder ID. It is the integer 0 when the folder is in the root."
+													},
+													"Name": {
+														"type": "string"
+													},
+													"Path": {
+														"type": "string"
+													},
+													"Created": {
+														"type": "string"
+													},
+													"Modified": {
+														"type": "string"
+													}
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"Moved to a folder": {
+										"value": {
+											"data": [
+												{
+													"ID": "X3lXnB",
+													"Parent": "A9kPq2",
+													"Name": "Invoices",
+													"Path": "Administration/Invoices",
+													"Created": "2024-01-17T17:43:46.000Z",
+													"Modified": "2026-12-01T12:05:37.000Z"
+												}
+											]
+										}
+									},
+									"Moved to the root": {
+										"value": {
+											"data": [
+												{
+													"ID": "X3lXnB",
+													"Parent": 0,
+													"Name": "Invoices",
+													"Path": "Invoices",
+													"Created": "2024-01-17T17:43:46.000Z",
+													"Modified": "2026-12-01T12:05:37.000Z"
+												}
+											]
+										}
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Invalid request. A parameter is missing, it is not a string, the ID is not valid, or the folder is already in the destination folder.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"Missing idFolder": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Missing idFolder parameter."
+											}
+										}
+									},
+									"Missing targetIdFolder": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Missing targetIdFolder parameter."
+											}
+										}
+									},
+									"Not strings": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "idFolder and targetIdFolder must be strings."
+											}
+										}
+									},
+									"Invalid ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									},
+									"Already in the destination": {
+										"value": {
+											"error": {
+												"error_code": "ERROR_MOVE_ITSELF",
+												"error_message": "Error moving folder. Folder moved onto itself."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/401-Invalid-Authorization"
+					},
+					"404": {
+						"description": "The folder or the destination folder does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"Folder does not exist": {
+										"value": {
+											"error": {
+												"error_code": "FOLDER_NOT_EXISTS",
+												"error_message": "This id folder does not exist."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The folder can not be moved there.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"Root folder": {
+										"value": {
+											"error": {
+												"error_code": "ERROR_MOVE_ROOT",
+												"error_message": "Error moving folder. The root folder can not be moved."
+											}
+										}
+									},
+									"Into itself": {
+										"value": {
+											"error": {
+												"error_code": "ERROR_MOVE_INSIDE",
+												"error_message": "Error moving folder. Folder moved inside."
+											}
+										}
+									},
+									"Into a subfolder": {
+										"value": {
+											"error": {
+												"error_code": "ERROR_MOVE_SUBFOLDER",
+												"error_message": "Error moving folder. Folder moved to one of its subfolders."
+											}
+										}
+									},
+									"Same file name in both folders": {
+										"value": {
+											"error": {
+												"error_code": "ERROR_MOVE_MATCHING",
+												"error_message": "Error moving folder. There are matching folders in the destination folder."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"429": {
+						"$ref": "#/components/responses/429-Too-many-request"
+					}
+				},
+				"tags": [
+					"Folders"
+				]
+			}
+		},
 		"/files/upload": {
 			"post": {
 				"summary": "File upload",
@@ -1414,6 +1699,208 @@
 					"Files"
 				],
 				"description": "Delete file\nThe file is not permanently deleted. The file is sent the recycle bin of the Dataprius account."
+			}
+		},
+		"/files/move": {
+			"post": {
+				"summary": "Move file",
+				"operationId": "post-files-move",
+				"description": "Move a file into another folder.\n\nBoth ids must be sent as **strings**. Files can not be moved to the root: the destination must be a folder (the id `\"0\"` returns ERROR_MOVE_ROOT).\n\nIf the destination folder already contains a file with the same name, nothing is moved and the error ERROR_MOVE_MATCHING is returned. Moving a file to the folder where it already is returns ERROR_MOVE_ITSELF.\n",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"idFile": {
+										"type": "string",
+										"description": "ID of the file to move.",
+										"example": "LvorAgR"
+									},
+									"targetIdFolder": {
+										"type": "string",
+										"description": "ID of the destination folder.",
+										"example": "A9kPq2"
+									}
+								},
+								"required": [
+									"idFile",
+									"targetIdFolder"
+								]
+							},
+							"examples": {
+								"Example 1": {
+									"value": {
+										"idFile": "LvorAgR",
+										"targetIdFolder": "A9kPq2"
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"$ref": "#/components/responses/File-info"
+					},
+					"400": {
+						"description": "Invalid request. A parameter is missing, it is not a string, the ID is not valid, or the file is already in the destination folder.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"Missing idFile": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Missing idFile parameter."
+											}
+										}
+									},
+									"Missing targetIdFolder": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Missing targetIdFolder parameter."
+											}
+										}
+									},
+									"Not strings": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "idFile and targetIdFolder must be strings."
+											}
+										}
+									},
+									"Invalid ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									},
+									"Already in the destination": {
+										"value": {
+											"error": {
+												"error_code": "ERROR_MOVE_ITSELF",
+												"error_message": "Error moving file. File moved onto itself."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/401-Invalid-Authorization"
+					},
+					"404": {
+						"description": "The file or the destination folder does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"File does not exist": {
+										"value": {
+											"error": {
+												"error_code": "FILE_NOT_EXISTS",
+												"error_message": "This id file does not exist or was deleted."
+											}
+										}
+									},
+									"Folder does not exist": {
+										"value": {
+											"error": {
+												"error_code": "FOLDER_NOT_EXISTS",
+												"error_message": "This id folder does not exist."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The file can not be moved there.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"Destination is the root": {
+										"value": {
+											"error": {
+												"error_code": "ERROR_MOVE_ROOT",
+												"error_message": "Error moving file. Files can not be moved to the root."
+											}
+										}
+									},
+									"Same file name in the destination": {
+										"value": {
+											"error": {
+												"error_code": "ERROR_MOVE_MATCHING",
+												"error_message": "Error moving file. There are matching files in the destination folder."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"429": {
+						"$ref": "#/components/responses/429-Too-many-request"
+					}
+				},
+				"tags": [
+					"Files"
+				]
 			}
 		},
 		"/search": {
