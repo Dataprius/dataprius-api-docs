@@ -2120,7 +2120,7 @@
 					}
 				},
 				"operationId": "post-search",
-				"description": "Search folders and files by name or by file Tags.\r\nSearch in all the Dataprius account or from a folder and its subfolders.\r\nMax results: 500.\r\nSearch in the application: [https://manual.dataprius.com/en/search-for-files-and-folders/](url)\r\n",
+				"description": "Search folders and files by name or by file Tags.\r\nSearch in all the Dataprius account or from a folder and its subfolders.\r\nMax results: 500.\r\nSearches cannot run in parallel: while a search is still running, a new one is rejected with 429 SEARCH_BUSY. Send one search at a time and wait for its response; if you get SEARCH_BUSY, wait a few seconds and repeat it.\r\nSearch in the application: [https://manual.dataprius.com/en/search-for-files-and-folders/](url)\r\n",
 				"requestBody": {
 					"description": "",
 					"content": {
