@@ -2591,7 +2591,7 @@
 						"$ref": "#/components/responses/429-Too-many-request"
 					}
 				},
-				"description": "Update web user",
+				"description": "Update web user. All fields are required; send the complete user data (use an empty string for fields without a value).",
 				"requestBody": {
 					"content": {
 						"application/json": {
@@ -2600,8 +2600,16 @@
 								"required": [
 									"Name",
 									"MiddleName",
+									"LastName",
 									"Mail",
-									"Password"
+									"Password",
+									"Info",
+									"Telephone1",
+									"Telephone2",
+									"Label1",
+									"Label2",
+									"Label3",
+									"NIF"
 								],
 								"properties": {
 									"Name": {
