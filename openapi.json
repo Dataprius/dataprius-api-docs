@@ -2459,7 +2459,7 @@
 						"$ref": "#/components/responses/429-Too-many-request"
 					}
 				},
-				"description": "Create a web user.",
+				"description": "Create a web user. A random password is generated for the new user. To let the user sign in, use POST /user/invite: it sends a one-time code, and after signing in the user can see or change their password from the web.",
 				"requestBody": {
 					"content": {
 						"application/json": {
@@ -2476,9 +2476,6 @@
 										"type": "string"
 									},
 									"Mail": {
-										"type": "string"
-									},
-									"Password": {
 										"type": "string"
 									},
 									"Info": {
@@ -2507,8 +2504,7 @@
 								"required": [
 									"Name",
 									"MiddleName",
-									"Mail",
-									"Password"
+									"Mail"
 								]
 							},
 							"examples": {
@@ -2518,7 +2514,6 @@
 										"MiddleName": "Tomson",
 										"LastName": "",
 										"Mail": "a4@a.com",
-										"Password": "yourPass",
 										"Info": "INFO EXAMPLE",
 										"Telephone1": "3892",
 										"Telephone2": "",
@@ -2584,6 +2579,39 @@
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
 					},
+					"403": {
+						"description": "Only an administrator or the coworker who created the user account can modify the email address.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"USER_ERROR": {
+										"value": {
+											"error": {
+												"error_code": "USER_ERROR",
+												"error_message": "Error updating user. Only an administrator or the coworker who created the user account can modify the email address."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
 					"404": {
 						"$ref": "#/components/responses/404-user-not-exists"
 					},
@@ -2591,7 +2619,7 @@
 						"$ref": "#/components/responses/429-Too-many-request"
 					}
 				},
-				"description": "Update web user. All fields are required; send the complete user data (use an empty string for fields without a value).",
+				"description": "Update web user. All fields are required. Send the complete user data (use an empty string for fields without a value). Only an administrator or the coworker who created the user account can modify the email address; otherwise the request fails with error 403 USER_ERROR.",
 				"requestBody": {
 					"content": {
 						"application/json": {
@@ -2602,7 +2630,6 @@
 									"MiddleName",
 									"LastName",
 									"Mail",
-									"Password",
 									"Info",
 									"Telephone1",
 									"Telephone2",
@@ -2622,9 +2649,6 @@
 										"type": "string"
 									},
 									"Mail": {
-										"type": "string"
-									},
-									"Password": {
 										"type": "string"
 									},
 									"Info": {
@@ -2657,7 +2681,6 @@
 										"MiddleName": "Smith",
 										"LastName": "",
 										"Mail": "a4@a.com",
-										"Password": "yourPass",
 										"Info": "INFO EXAMPLE",
 										"Telephone1": "3892",
 										"Telephone2": "",
@@ -2783,7 +2806,7 @@
 					}
 				},
 				"operationId": "post-users-invite",
-				"description": "Send email invitation to a web user. A system email will be send. \r\nParams:\r\n- IdUser\r\n- MailSubject\r\n- MailBody\r\n",
+				"description": "Send email invitation to a web user. A system email will be send. The email includes a one-time code; after signing in with it, the web user can see or change their password from the web. \r\nParams:\r\n- IdUser\r\n- MailSubject\r\n- MailBody\r\n",
 				"requestBody": {
 					"description": "Required params:\r\n- IdUser\r\n- MailSubject\r\n- MailBody",
 					"content": {
