@@ -2806,9 +2806,9 @@
 					}
 				},
 				"operationId": "post-users-invite",
-				"description": "Send email invitation to a web user. A system email will be send. The email includes a one-time code; after signing in with it, the web user can see or change their password from the web. \r\nParams:\r\n- IdUser\r\n- MailSubject\r\n- MailBody\r\n",
+				"description": "Send email invitation to a web user. A system email will be send. The email includes a one-time code; after signing in with it, the web user can see or change their password from the web. \r\nParams:\r\n- IdUser\r\n- MailSubject (maximum 60 characters, no line breaks)\r\n- MailBody (maximum 500 characters)\r\n",
 				"requestBody": {
-					"description": "Required params:\r\n- IdUser\r\n- MailSubject\r\n- MailBody",
+					"description": "Required params:\r\n- IdUser\r\n- MailSubject (maximum 60 characters, no line breaks)\r\n- MailBody (maximum 500 characters)",
 					"content": {
 						"application/json": {
 							"schema": {
@@ -2823,10 +2823,14 @@
 										"type": "string"
 									},
 									"MailSubject": {
-										"type": "string"
+										"type": "string",
+										"maxLength": 60,
+										"description": "Required. Maximum 60 characters. It cannot contain line breaks."
 									},
 									"MailBody": {
-										"type": "string"
+										"type": "string",
+										"maxLength": 500,
+										"description": "Required. Maximum 500 characters."
 									}
 								}
 							},
