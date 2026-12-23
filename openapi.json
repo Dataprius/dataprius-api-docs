@@ -4,7 +4,7 @@
 		"title": "Dataprius API v2",
 		"version": "2.0",
 		"summary": "This is the Dataprius API REST v2",
-		"description": "OpenAPI specification of the Dataprius API v2 (this document): https://api.v2.dataprius.com/openapi.json\n\nAuthentication guide (API keys, tokens, refresh) and examples: https://github.com/Dataprius/dataprius-api-docs\n\nDo not use dataprius.stoplight.io to read the API: it is a JavaScript app that may not render.\n\nDataprius offers a different way to work with files in the Cloud. It is designed for companies. It allows you to work with company files without synchronizing, without conflicts, with multiple Users connected at the same time.\n\nUsing an AI assistant? Dataprius also provides an MCP server (https://mcp.dataprius.com/mcp), documented at https://github.com/Dataprius/dataprius-mcp",
+		"description": "OpenAPI specification of the Dataprius API v2 (this document): https://api.v2.dataprius.com/openapi.json\n\nAuthentication guide (API keys, tokens, refresh) and examples: https://github.com/Dataprius/dataprius-api-docs\n\nDataprius offers a different way to work with files in the Cloud. It is designed for companies. It allows you to work with company files without synchronizing, without conflicts, with multiple Users connected at the same time.\n\nUsing an AI assistant? Dataprius also provides an MCP server (https://mcp.dataprius.com/mcp), documented at https://github.com/Dataprius/dataprius-mcp\n\n**Errors:** errors are returned as JSON: `{\"error\": {\"error_code\": \"...\", \"error_message\": \"...\"}}`. A 4xx status means there is a problem with the request. A 5xx status is temporary or on the server side, and the request can be retried later; its `error_code` depends on the operation, so rely on the HTTP status code.\n\nAny URL or HTTP method that does not exist returns `404` with `error_code: NOT_FOUND` and the message \"This endpoint does not exist. Check the URL and the HTTP method.\"",
 		"contact": {
 			"name": "Dataprius Team",
 			"url": "https://dataprius.com/contacto.html",
@@ -87,14 +87,61 @@
 							}
 						}
 					},
+					"400": {
+						"description": "Bad request: `BAD_REQUEST` (invalid JSON) or `BAD_PARAM` (wrong parameter type).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									},
+									"Invalid type (refresh_token)": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid type for refresh_token parameter. Must be a string."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
 					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
+					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
-				"description": "Gets an access token (OAuth2) using the account's API keys (`clientId` and `clientSecret`).\n\n**How to get the keys:** in the Dataprius desktop app go to Start -> Configuration -> API Keys. Any user of the account (administrator or colleague) can request their keys there.\n\nIf you do not have a Dataprius account, download the Free Version: https://dataprius.com/descargas.html\n\n**Basic authorization:** send `Authorization: Basic <credentials>`, where credentials is `base64(clientId + \":\" + clientSecret)` (URL-safe base64).\n\n**Token validity:** the `access_token` is valid for 2 hours. `created_at` and `expires_in` are Unix timestamps in milliseconds. `expires_in` is the moment the token expires (`created_at` + 2 hours), not a duration.\n\n**Refresh the token:** call this same endpoint with the same Basic header and a JSON body `{\"grant_type\": \"refresh_token\", \"refresh_token\": \"<refresh_token>\"}`. The response is a new token pair. Each `refresh_token` can be used only once: when used, the previous `refresh_token` and `access_token` stop working. If it expired or was already used, the API returns 401 with `REFRESCH_EXPIRED`; request a new token with your keys.\n\nUse the returned `access_token` as `Authorization: Bearer <access_token>` in all other requests.",
+				"description": "Gets an access token (OAuth2) using the account's API keys (`clientId` and `clientSecret`).\n\n**How to get the keys:** in the Dataprius desktop app go to Start -> Configuration -> API Keys. Any user of the account (administrator or colleague) can request their keys there.\n\nIf you do not have a Dataprius account, download the Free Version: https://dataprius.com/en/downloads.html (en español: https://dataprius.com/descargas.html)\n\n**Basic authorization:** send `Authorization: Basic <credentials>`, where credentials is `base64(clientId + \":\" + clientSecret)` (URL-safe base64).\n\n**Token validity:** the `access_token` is valid for 2 hours. `created_at` and `expires_in` are Unix timestamps in milliseconds. `expires_in` is the moment the token expires (`created_at` + 2 hours), not a duration.\n\n**Refresh the token:** call this same endpoint with the same Basic header and a JSON body `{\"grant_type\": \"refresh_token\", \"refresh_token\": \"<refresh_token>\"}`. The response is a new token pair. Each `refresh_token` can be used only once: when used, the previous `refresh_token` and `access_token` stop working. If it expired or was already used, the API returns 401 with `REFRESH_EXPIRED`; request a new token with your keys.\n\nUse the returned `access_token` as `Authorization: Bearer <access_token>` in all other requests.",
 				"requestBody": {
 					"required": false,
 					"description": "Only to refresh a token. Omit it to get a new token with the Basic credentials.",
@@ -212,13 +259,65 @@
 						}
 					},
 					"400": {
-						"$ref": "#/components/responses/400-Bad-Page"
+						"description": "Bad request: `BAD_PAGE` (page greater than total), `BAD_PARAM` (invalid Page) or `BAD_REQUEST` (invalid JSON).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"BAD_PAGE": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PAGE",
+												"error_message": "Invalid value for Page number. Greater than total pages."
+											}
+										}
+									},
+									"Invalid page number": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid value for Page number. Number greater than 0."
+											}
+										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									}
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
 					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
+					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"description": "List root folder of your Dataprius account. You can get the subfolder references to navigate.",
@@ -367,7 +466,61 @@
 						}
 					},
 					"400": {
-						"$ref": "#/components/responses/400-Bad-Page"
+						"description": "Bad request: `BAD_PAGE` (page greater than total), `BAD_PARAM` (invalid Page), `INVALID_ID` or `BAD_REQUEST` (invalid JSON).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"BAD_PAGE": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PAGE",
+												"error_message": "Invalid value for Page number. Greater than total pages."
+											}
+										}
+									},
+									"Invalid page number": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid value for Page number. Number greater than 0."
+											}
+										}
+									},
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									}
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
@@ -375,8 +528,14 @@
 					"404": {
 						"$ref": "#/components/responses/Folder-not-exists"
 					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
+					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"requestBody": {
@@ -511,7 +670,61 @@
 						}
 					},
 					"400": {
-						"$ref": "#/components/responses/400-Bad-Page"
+						"description": "Bad request: `BAD_PAGE` (page greater than total), `BAD_PARAM` (invalid Page), `INVALID_ID` or `BAD_REQUEST` (invalid JSON).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"BAD_PAGE": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PAGE",
+												"error_message": "Invalid value for Page number. Greater than total pages."
+											}
+										}
+									},
+									"Invalid page number": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid value for Page number. Number greater than 0."
+											}
+										}
+									},
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									}
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
@@ -519,8 +732,14 @@
 					"404": {
 						"$ref": "#/components/responses/Folder-not-exists"
 					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
+					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"description": "Get the files contained in the folder.",
@@ -633,6 +852,39 @@
 							}
 						}
 					},
+					"400": {
+						"description": "Invalid ID",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
 					},
@@ -641,6 +893,9 @@
 					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"operationId": "get-folders-info-idFolder",
@@ -657,14 +912,66 @@
 					"200": {
 						"$ref": "#/components/responses/Folder-Result"
 					},
+					"400": {
+						"description": "Bad request: `PATH_NOT_EXISTS`, `BAD_REQUEST` (invalid JSON) or `BAD_PARAM` (wrong parameter type).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"PATH_NOT_EXISTS": {
+										"value": {
+											"error": {
+												"error_code": "PATH_NOT_EXISTS",
+												"error_message": "Error getting path. Path does not exist."
+											}
+										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									},
+									"Invalid type (Path)": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid type for Path parameter. Must be a string."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
 					},
-					"404": {
-						"$ref": "#/components/responses/Folder-not-exists"
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
 					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"description": "Get folder information from a Path parameter",
@@ -704,7 +1011,7 @@
 						"$ref": "#/components/responses/Folder-Result"
 					},
 					"400": {
-						"description": "Folder already exists",
+						"description": "Bad request: `FOLDER_EXISTS`, `INVALID_ID`, `BAD_REQUEST` (invalid JSON) or `BAD_PARAM` (wrong parameter type).",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -731,6 +1038,30 @@
 												"error_message": "Error creating folder: FolderName. The folder already exists."
 											}
 										}
+									},
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									},
+									"Invalid type (Name)": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid type for Name parameter. Must be a string."
+											}
+										}
 									}
 								}
 							}
@@ -742,8 +1073,14 @@
 					"404": {
 						"$ref": "#/components/responses/Folder-not-exists"
 					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
+					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"description": "Create a subfolder inside the folder passed as parameter.\nThrows an error if a folder with same name already exists. Forbidden chars in Windows are not allowed.\n\nForbidden chars\n\n    < (less than)\n    > (greater than)\n    : (colon)\n    \" (double quote)\n    / (forward slash)\n    \\ (backslash)\n    | (vertical bar or pipe)\n    ? (question mark)\n    * (asterisk)\n",
@@ -792,7 +1129,7 @@
 						"$ref": "#/components/responses/Folder-Result"
 					},
 					"400": {
-						"description": "The folder already exists.",
+						"description": "Bad request: `FOLDER_EXISTS`, `BAD_REQUEST` (invalid JSON) or `BAD_PARAM` (wrong parameter type).",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -819,6 +1156,22 @@
 												"error_message": "Error creating folder: FolderName. The folder already exists."
 											}
 										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									},
+									"Invalid type (Path)": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid type for Path parameter. Must be a string."
+											}
+										}
 									}
 								}
 							}
@@ -827,8 +1180,14 @@
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
 					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
+					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"description": "Creates all the folders of a path given as a parameter. Throws an error if a folder with same name already exists. Forbidden chars in Windows are not allowed.\n\nForbidden chars\n\n    < (less than)\n    > (greater than)\n    : (colon)\n    \" (double quote)\n    / (forward slash)\n    \\ (backslash)\n    | (vertical bar or pipe)\n    ? (question mark)\n    * (asterisk)\n",
@@ -878,7 +1237,7 @@
 						"$ref": "#/components/responses/Folder-Result"
 					},
 					"400": {
-						"description": "The folder already exists.",
+						"description": "Bad request: `FOLDER_EXISTS`, `INVALID_ID`, `BAD_REQUEST` (invalid JSON) or `BAD_PARAM` (wrong parameter type).",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -905,6 +1264,30 @@
 												"error_message": "The folder new name already exists."
 											}
 										}
+									},
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									},
+									"Invalid type (NewName)": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid type for NewName parameter. Must be a string."
+											}
+										}
 									}
 								}
 							}
@@ -916,8 +1299,14 @@
 					"404": {
 						"$ref": "#/components/responses/Folder-not-exists"
 					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
+					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"description": "Rename folder.\nThrows an error if a folder with same name already exists. Forbidden chars in Windows are not allowed.\n\nForbidden chars\n\n    < (less than)\n    > (greater than)\n    : (colon)\n    \" (double quote)\n    / (forward slash)\n    \\ (backslash)\n    | (vertical bar or pipe)\n    ? (question mark)\n    * (asterisk)\n",
@@ -971,7 +1360,7 @@
 						"description": "No Content. Delete successful."
 					},
 					"400": {
-						"description": "Error deleting folder",
+						"description": "Invalid ID",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -991,11 +1380,11 @@
 									}
 								},
 								"examples": {
-									"Example 1": {
+									"INVALID_ID": {
 										"value": {
 											"error": {
-												"error_code": "DELETE_FOLDER",
-												"error_message": "Error deleting folder."
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
 											}
 										}
 									}
@@ -1011,6 +1400,39 @@
 					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"description": "Internal server error (database, storage...). It is temporary or on the server side, so the request can be retried later. The error_code depends on the operation: clients should rely on the HTTP status code.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"DELETE_FOLDER": {
+										"value": {
+											"error": {
+												"error_code": "DELETE_FOLDER",
+												"error_message": "Error deleting folder."
+											}
+										}
+									}
+								}
+							}
+						}
 					}
 				},
 				"description": "Delete folder\nThe folder not permanently deleted. The folder goes to the recycle bin of the Dataprius account.",
@@ -1138,7 +1560,7 @@
 						}
 					},
 					"400": {
-						"description": "Invalid request. A parameter is missing, it is not a string, the ID is not valid, or the folder is already in the destination folder.",
+						"description": "Bad request: `BAD_PARAM` (missing or non-string parameter), `INVALID_ID`, `ERROR_MOVE_ITSELF` (the folder is already in the destination) or `BAD_REQUEST` (invalid JSON).",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -1195,6 +1617,14 @@
 											"error": {
 												"error_code": "ERROR_MOVE_ITSELF",
 												"error_message": "Error moving folder. Folder moved onto itself."
+											}
+										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
 											}
 										}
 									}
@@ -1295,8 +1725,14 @@
 							}
 						}
 					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
+					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"tags": [
@@ -1312,6 +1748,63 @@
 					"201": {
 						"$ref": "#/components/responses/File-info"
 					},
+					"400": {
+						"description": "Bad request: `BAD_PARAM` (missing file or parameter, or invalid upload) or `INVALID_ID`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"No file": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "No file present in post body."
+											}
+										}
+									},
+									"Missing IdFolder": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Missing IdFolder parameter."
+											}
+										}
+									},
+									"Invalid upload": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid upload. Send multipart/form-data with one file in the field 'file'."
+											}
+										}
+									},
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
 					},
@@ -1319,7 +1812,7 @@
 						"$ref": "#/components/responses/Folder-not-exists"
 					},
 					"413": {
-						"description": "Maximum file size exceeded. Maximum 2 gigabytes.",
+						"description": "Maximum file size exceeded. Maximum 10 gigabytes.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -1343,7 +1836,7 @@
 										"value": {
 											"error": {
 												"error_code": "MAX_SIZE",
-												"error_message": "Maximum file size exceeded. Maximum 2 gigabytes."
+												"error_message": "Maximum file size exceeded. Maximum 10 gigabytes."
 											}
 										}
 									}
@@ -1353,9 +1846,83 @@
 					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"description": "Internal server error (database, storage...). It is temporary or on the server side, so the request can be retried later. The error_code depends on the operation: clients should rely on the HTTP status code.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"Can not store file": {
+										"value": {
+											"error": {
+												"error_code": "ERROR_UPLOAD",
+												"error_message": "Can not store file."
+											}
+										}
+									},
+									"Error upload to Azure": {
+										"value": {
+											"error": {
+												"error_code": "ERROR_UPLOAD",
+												"error_message": "Error upload file to Azure."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Uploads are temporarily unavailable.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"UPLOAD_UNAVAILABLE": {
+										"value": {
+											"error": {
+												"error_code": "UPLOAD_UNAVAILABLE",
+												"error_message": "Uploads are temporarily unavailable. Please try again later."
+											}
+										}
+									}
+								}
+							}
+						}
 					}
 				},
-				"description": "Upload a file into a folder.\n\nIf the file already exists, it will be overwritten. An autocopy (backup copy of the previous version) will be generated at a minimum interval of 30 minutes.\n\nMaximum file size is 2 gigabytes.",
+				"description": "Upload a file into a folder.\n\nIf the file already exists, it will be overwritten. An autocopy (backup copy of the previous version) will be generated at a minimum interval of 30 minutes.\n\nMaximum file size is 10 gigabytes.",
 				"requestBody": {
 					"content": {
 						"multipart/form-data": {
@@ -1413,6 +1980,39 @@
 					"200": {
 						"$ref": "#/components/responses/File-info"
 					},
+					"400": {
+						"description": "Invalid ID",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
 					},
@@ -1421,6 +2021,9 @@
 					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"operationId": "get-files-info-idFile",
@@ -1471,6 +2074,39 @@
 							}
 						}
 					},
+					"400": {
+						"description": "Invalid ID",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
 					},
@@ -1479,6 +2115,9 @@
 					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"operationId": "get-files-download-idFile",
@@ -1506,7 +2145,7 @@
 						"$ref": "#/components/responses/File-info"
 					},
 					"400": {
-						"description": "Invalid request. The file ID is not valid, NewName is empty or NewName contains forbidden characters.",
+						"description": "Bad request: `BAD_PARAM` (NewName empty, not a string or with forbidden characters), `INVALID_ID` or `BAD_REQUEST` (invalid JSON).",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -1547,6 +2186,22 @@
 											"error": {
 												"error_code": "INVALID_ID",
 												"error_message": "Invalid ID"
+											}
+										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									},
+									"Invalid type (NewName)": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid type for NewName parameter. Must be a string."
 											}
 										}
 									}
@@ -1598,8 +2253,14 @@
 					"404": {
 						"$ref": "#/components/responses/File-not-exists"
 					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
+					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"description": "Rename file.\nThrows an error if a file with same name already exists. Forbidden chars in Windows are not allowed.\n\nForbidden chars\n\n    < (less than)\n    > (greater than)\n    : (colon)\n    \" (double quote)\n    / (forward slash)\n    \\ (backslash)\n    | (vertical bar or pipe)\n    ? (question mark)\n    * (asterisk)\n",
@@ -1653,7 +2314,7 @@
 						"description": "No Content. Delete successful."
 					},
 					"400": {
-						"description": "Error deleting file.",
+						"description": "Invalid ID",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -1673,11 +2334,11 @@
 									}
 								},
 								"examples": {
-									"Error deleting file": {
+									"INVALID_ID": {
 										"value": {
 											"error": {
-												"error_code": "DELETING_FILE",
-												"error_message": "Error deleting file."
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
 											}
 										}
 									}
@@ -1693,6 +2354,39 @@
 					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"description": "Internal server error (database, storage...). It is temporary or on the server side, so the request can be retried later. The error_code depends on the operation: clients should rely on the HTTP status code.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"DELETING_FILE": {
+										"value": {
+											"error": {
+												"error_code": "DELETING_FILE",
+												"error_message": "Error deleting file."
+											}
+										}
+									}
+								}
+							}
+						}
 					}
 				},
 				"tags": [
@@ -1745,7 +2439,7 @@
 						"$ref": "#/components/responses/File-info"
 					},
 					"400": {
-						"description": "Invalid request. A parameter is missing, it is not a string, the ID is not valid, or the file is already in the destination folder.",
+						"description": "Bad request: `BAD_PARAM` (missing or non-string parameter), `INVALID_ID`, `ERROR_MOVE_ITSELF` (the file is already in the destination) or `BAD_REQUEST` (invalid JSON).",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -1802,6 +2496,14 @@
 											"error": {
 												"error_code": "ERROR_MOVE_ITSELF",
 												"error_message": "Error moving file. File moved onto itself."
+											}
+										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
 											}
 										}
 									}
@@ -1894,8 +2596,14 @@
 							}
 						}
 					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
+					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"tags": [
@@ -2071,11 +2779,63 @@
 							}
 						}
 					},
+					"400": {
+						"description": "Bad request: `INVALID_ID`, `BAD_REQUEST` (invalid JSON) or `BAD_PARAM` (wrong parameter type).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									},
+									"Invalid type (Query)": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid type for Query parameter. Must be a string."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
 					},
 					"404": {
 						"$ref": "#/components/responses/Folder-not-exists"
+					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
 					},
 					"429": {
 						"description": "Too many requests from this IP, please try again in a few minutes.\r\nSearch in progress. Please wait a few seconds before trying again.",
@@ -2117,6 +2877,9 @@
 								}
 							}
 						}
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"operationId": "post-search",
@@ -2309,6 +3072,9 @@
 					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"description": "List web users from your Dataprius account.",
@@ -2420,7 +3186,7 @@
 						}
 					},
 					"400": {
-						"description": "User already exists. Can not create.",
+						"description": "Bad request: `BAD_REQUEST` (invalid JSON) or `BAD_PARAM` (wrong parameter type).",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -2440,7 +3206,51 @@
 									}
 								},
 								"examples": {
-									"Example 1": {
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									},
+									"Invalid type (UserName)": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid type for UserName parameter. Must be a string."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/401-Invalid-Authorization"
+					},
+					"404": {
+						"description": "A user with that email already exists.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"USER_EXISTS": {
 										"value": {
 											"error": {
 												"error_code": "USER_EXISTS",
@@ -2452,11 +3262,14 @@
 							}
 						}
 					},
-					"401": {
-						"$ref": "#/components/responses/401-Invalid-Authorization"
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
 					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"description": "Create a web user. A random password is generated for the new user. To let the user sign in, use POST /user/invite: it sends a one-time code, and after signing in the user can see or change their password from the web.",
@@ -2554,6 +3367,39 @@
 					"200": {
 						"$ref": "#/components/responses/200-user-info"
 					},
+					"400": {
+						"description": "Invalid ID",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
 					},
@@ -2562,6 +3408,9 @@
 					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"description": "Get web user information.",
@@ -2575,6 +3424,55 @@
 				"responses": {
 					"202": {
 						"$ref": "#/components/responses/200-user-info"
+					},
+					"400": {
+						"description": "Bad request: `INVALID_ID`, `BAD_REQUEST` (invalid JSON) or `BAD_PARAM` (wrong parameter type).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									},
+									"Invalid type (UserName)": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid type for UserName parameter. Must be a string."
+											}
+										}
+									}
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
@@ -2613,10 +3511,54 @@
 						}
 					},
 					"404": {
-						"$ref": "#/components/responses/404-user-not-exists"
+						"description": "The user does not exist, or the new email already belongs to another user.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"USER_NOT_EXISTS": {
+										"value": {
+											"error": {
+												"error_code": "USER_NOT_EXISTS",
+												"error_message": "This id user does not exist or was deleted."
+											}
+										}
+									},
+									"USER_EXISTS": {
+										"value": {
+											"error": {
+												"error_code": "USER_EXISTS",
+												"error_message": "Error updating user. Mail already exists."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
 					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"description": "Update web user. All fields are required. Send the complete user data (use an empty string for fields without a value). Only an administrator or the coworker who created the user account can modify the email address; otherwise the request fails with error 403 USER_ERROR.",
@@ -2705,6 +3647,39 @@
 					"204": {
 						"description": "No Content. Delete successful."
 					},
+					"400": {
+						"description": "Invalid ID",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
 					},
@@ -2713,6 +3688,9 @@
 					},
 					"429": {
 						"$ref": "#/components/responses/429-Too-many-request"
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"description": "Delete web user",
@@ -2757,11 +3735,63 @@
 							}
 						}
 					},
+					"400": {
+						"description": "Bad request: `INVALID_ID`, `BAD_REQUEST` (invalid JSON) or `BAD_PARAM` (wrong parameter type).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									},
+									"Invalid type (clientId)": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid type for clientId parameter. Must be a string."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
 					"401": {
 						"$ref": "#/components/responses/401-Invalid-Authorization"
 					},
 					"404": {
 						"$ref": "#/components/responses/404-user-not-exists"
+					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
 					},
 					"429": {
 						"description": "Too many requests from this IP, please try again in a few minutes.",
@@ -2796,13 +3826,16 @@
 										"value": {
 											"error": {
 												"error_code": "TOO_MANY_INVITATION",
-												"error_message": "Too many invitation sent to this user. Please wait a few seconds before trying again."
+												"error_message": "Too many invitations sent to this user. Please wait a few seconds before trying again."
 											}
 										}
 									}
 								}
 							}
 						}
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"operationId": "post-users-invite",
@@ -2885,6 +3918,63 @@
 							}
 						}
 					},
+					"400": {
+						"description": "Bad request: `INVALID_USER_ID`, `INVALID_ID`, `BAD_REQUEST` (invalid JSON) or `BAD_PARAM` (wrong parameter type).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "object",
+											"properties": {
+												"error_code": {
+													"type": "string"
+												},
+												"error_message": {
+													"type": "string"
+												}
+											}
+										}
+									}
+								},
+								"examples": {
+									"INVALID_USER_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_USER_ID",
+												"error_message": "Invalid Web User ID"
+											}
+										}
+									},
+									"INVALID_ID": {
+										"value": {
+											"error": {
+												"error_code": "INVALID_ID",
+												"error_message": "Invalid ID"
+											}
+										}
+									},
+									"Invalid JSON": {
+										"value": {
+											"error": {
+												"error_code": "BAD_REQUEST",
+												"error_message": "Invalid JSON in the request body."
+											}
+										}
+									},
+									"Invalid type (clientId)": {
+										"value": {
+											"error": {
+												"error_code": "BAD_PARAM",
+												"error_message": "Invalid type for clientId parameter. Must be a string."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
 					"401": {
 						"description": "The Bearer access token expired",
 						"content": {
@@ -2919,7 +4009,7 @@
 						}
 					},
 					"404": {
-						"description": "Folder does not exist\r\nID user does not exist",
+						"description": "Folder does not exist",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -2946,18 +4036,13 @@
 												"error_message": "This id folder does not exist."
 											}
 										}
-									},
-									"INVALID_USER_ID": {
-										"value": {
-											"error": {
-												"error_code": "INVALID_USER_ID",
-												"error_message": "Invalid Web User ID"
-											}
-										}
 									}
 								}
 							}
 						}
+					},
+					"413": {
+						"$ref": "#/components/responses/413-Body-too-large"
 					},
 					"429": {
 						"description": "Too many requests from this IP, please try again in a few minutes.",
@@ -2991,6 +4076,9 @@
 								}
 							}
 						}
+					},
+					"500": {
+						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
 				"operationId": "patch-permissions",
@@ -3292,7 +4380,7 @@
 							"Refresh token expired": {
 								"value": {
 									"error": {
-										"error_code": "REFRESCH_EXPIRED",
+										"error_code": "REFRESH_EXPIRED",
 										"error_message": "The refresh_token expired"
 									}
 								}
@@ -3327,6 +4415,14 @@
 									"error": {
 										"error_code": "BAD_PAGE",
 										"error_message": "Invalid value for Page number. Greater than total pages."
+									}
+								}
+							},
+							"Invalid page number": {
+								"value": {
+									"error": {
+										"error_code": "BAD_PARAM",
+										"error_message": "Invalid value for Page number. Number greater than 0."
 									}
 								}
 							}
@@ -3447,6 +4543,128 @@
 											"NIF": ""
 										}
 									]
+								}
+							}
+						}
+					}
+				}
+			},
+			"500-Server-error": {
+				"description": "Internal server error (database, storage...). It is temporary or on the server side, so the request can be retried later. The error_code depends on the operation: clients should rely on the HTTP status code.",
+				"content": {
+					"application/json": {
+						"schema": {
+							"type": "object",
+							"properties": {
+								"error": {
+									"type": "object",
+									"properties": {
+										"error_code": {
+											"type": "string"
+										},
+										"error_message": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						},
+						"examples": {
+							"UNEXPECTED_ERROR": {
+								"value": {
+									"error": {
+										"error_code": "UNEXPECTED_ERROR",
+										"error_message": "Error"
+									}
+								}
+							},
+							"SERVER_ERROR": {
+								"value": {
+									"error": {
+										"error_code": "SERVER_ERROR",
+										"error_message": "Internal Server Error."
+									}
+								}
+							},
+							"LIST_FOLDERS": {
+								"value": {
+									"error": {
+										"error_code": "LIST_FOLDERS",
+										"error_message": "Error getting folders."
+									}
+								}
+							},
+							"LIST_FILES": {
+								"value": {
+									"error": {
+										"error_code": "LIST_FILES",
+										"error_message": "Error getting files."
+									}
+								}
+							},
+							"CREATE_FOLDER": {
+								"value": {
+									"error": {
+										"error_code": "CREATE_FOLDER",
+										"error_message": "Error creating folder."
+									}
+								}
+							},
+							"RENAME_ERROR": {
+								"value": {
+									"error": {
+										"error_code": "RENAME_ERROR",
+										"error_message": "Error renaming folder."
+									}
+								}
+							},
+							"RENAMING_FILE": {
+								"value": {
+									"error": {
+										"error_code": "RENAMING_FILE",
+										"error_message": "Error renaming file."
+									}
+								}
+							},
+							"PERMISSION_UPDATE": {
+								"value": {
+									"error": {
+										"error_code": "PERMISSION_UPDATE",
+										"error_message": "Error updating permission."
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"413-Body-too-large": {
+				"description": "Request body too large. Maximum 100 KB.",
+				"content": {
+					"application/json": {
+						"schema": {
+							"type": "object",
+							"properties": {
+								"error": {
+									"type": "object",
+									"properties": {
+										"error_code": {
+											"type": "string"
+										},
+										"error_message": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						},
+						"examples": {
+							"BODY_TOO_LARGE": {
+								"value": {
+									"error": {
+										"error_code": "BODY_TOO_LARGE",
+										"error_message": "Request body too large. Maximum 100 KB."
+									}
 								}
 							}
 						}
