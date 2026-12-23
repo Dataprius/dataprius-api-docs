@@ -87,7 +87,7 @@ Important:
   old `refresh_token` and the old `access_token` stop working. Always save
   the new pair returned.
 - If the `refresh_token` is expired or was already used, the API returns
-  `401` with `error_code: REFRESCH_EXPIRED`. In that case request a new
+  `401` with `error_code: REFRESH_EXPIRED`. In that case request a new
   token with your keys (step 1 of Authentication).
 - Send `grant_type` and `refresh_token` in the JSON **body** (not in the
   query string).
@@ -108,6 +108,21 @@ Notes:
 - Lists are paginated with the `Page` body parameter.
 - Deleted files and folders go to the account's recycle bin.
 - Move uses a JSON body with string ids: `{"idFolder":"…","targetIdFolder":"…"}` (folders) or `{"idFile":"…","targetIdFolder":"…"}` (files). The root id is the string `"0"` (folders can be moved to the root; files can not).
+
+## Errors
+
+Errors are returned as JSON:
+
+```json
+{ "error": { "error_code": "INVALID_ID", "error_message": "Invalid ID" } }
+```
+
+- A **4xx** status means there is a problem with the request.
+- A **5xx** status is temporary or on the server side: you can retry later.
+  Its `error_code` depends on the operation, so rely on the HTTP status code.
+- A URL or HTTP method that does not exist returns `404` `NOT_FOUND`.
+- JSON bodies are limited to 100 KB (`413` `BODY_TOO_LARGE`). Uploaded files
+  are not affected by this limit: the maximum file size is 10 GB.
 
 ## About Dataprius
 
