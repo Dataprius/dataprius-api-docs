@@ -4,7 +4,7 @@
 		"title": "Dataprius API v2",
 		"version": "2.0",
 		"summary": "This is the Dataprius API REST v2",
-		"description": "OpenAPI specification of the Dataprius API v2 (this document): https://api.v2.dataprius.com/openapi.json\n\nAuthentication guide (API keys, tokens, refresh) and examples: https://github.com/Dataprius/dataprius-api-docs\n\nDataprius offers a different way to work with files in the Cloud. It is designed for companies. It allows you to work with company files without synchronizing, without conflicts, with multiple Users connected at the same time.\n\nUsing an AI assistant? Dataprius also provides an MCP server (https://mcp.dataprius.com/mcp), documented at https://github.com/Dataprius/dataprius-mcp\n\n**Errors:** errors are returned as JSON: `{\"error\": {\"error_code\": \"...\", \"error_message\": \"...\"}}`. A 4xx status means there is a problem with the request. A 5xx status is temporary or on the server side, and the request can be retried later; its `error_code` depends on the operation, so rely on the HTTP status code.\n\nAny URL or HTTP method that does not exist returns `404` with `error_code: NOT_FOUND` and the message \"This endpoint does not exist. Check the URL and the HTTP method.\"",
+		"description": "OpenAPI specification of the Dataprius API v2 (this document): https://api.v2.dataprius.com/openapi.json\n\nAuthentication guide (API keys, tokens, refresh) and examples: https://github.com/Dataprius/dataprius-api-docs\n\nDataprius offers a different way to work with files in the Cloud. It is designed for companies. It allows you to work with company files without synchronizing, without conflicts, with multiple Users connected at the same time.\n\nUsing an AI assistant? Dataprius also provides an MCP server (https://mcp.dataprius.com/mcp), documented at https://github.com/Dataprius/dataprius-mcp\n\n**Errors:** errors are returned as JSON (except `POST /oauth/token`, which uses the OAuth 2.0 format `{\"error\", \"error_description\"}`): `{\"error\": {\"error_code\": \"...\", \"error_message\": \"...\"}}`. A 4xx status means there is a problem with the request. A 5xx status is temporary or on the server side, and the request can be retried later; its `error_code` depends on the operation, so rely on the HTTP status code.\n\nAny URL or HTTP method that does not exist returns `404` (other methods on `/oauth/token` return `405`) with `error_code: NOT_FOUND` and the message \"This endpoint does not exist. Check the URL and the HTTP method.\"",
 		"contact": {
 			"name": "Dataprius Team",
 			"url": "https://dataprius.com/contacto.html",
@@ -28,12 +28,303 @@
 	"security": [
 		{
 			"bearerAuth": []
+		},
+		{
+			"oauth2": []
 		}
 	],
 	"paths": {
 		"/oauth/token": {
+			"post": {
+				"summary": "Get access token (OAuth 2.0)",
+				"operationId": "post-oauth-token",
+				"tags": [
+					"Authentication"
+				],
+				"security": [
+					{
+						"basicAuth": []
+					},
+					{}
+				],
+				"description": "The Dataprius API supports OAuth 2.0 (client credentials). This is the recommended way to get an access token.\n\nSend the keys either in the `Authorization: Basic` header or as `client_id` and `client_secret` in the body, never both.\n\nThe response has no `refresh_token`: reuse the `access_token` until it expires (`expires_in` seconds) and then request a new one. Each user has their own keys and the token acts with that user's folder permissions. Keep `clientId` and `clientSecret` on your server.\n\n`/oauth/token` accepts 60 requests per minute per IP address (`POST` and `GET` together). If you get an HTTP 429, wait before trying again, whatever the body says.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/x-www-form-urlencoded": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"grant_type": {
+										"type": "string",
+										"enum": [
+											"client_credentials"
+										]
+									},
+									"client_id": {
+										"type": "string",
+										"description": "Only if the keys are not sent in the Authorization header."
+									},
+									"client_secret": {
+										"type": "string",
+										"description": "Only if the keys are not sent in the Authorization header."
+									}
+								},
+								"required": [
+									"grant_type"
+								]
+							},
+							"examples": {
+								"Keys in the Authorization header": {
+									"value": {
+										"grant_type": "client_credentials"
+									}
+								},
+								"Keys in the body": {
+									"value": {
+										"grant_type": "client_credentials",
+										"client_id": "<clientId>",
+										"client_secret": "<clientSecret>"
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"headers": {
+							"Cache-Control": {
+								"schema": {
+									"type": "string"
+								},
+								"description": "no-store"
+							},
+							"Pragma": {
+								"schema": {
+									"type": "string"
+								},
+								"description": "no-cache"
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"access_token": {
+											"type": "string",
+											"description": "Token to send as Bearer in all other requests."
+										},
+										"token_type": {
+											"type": "string",
+											"description": "Always \"Bearer\"."
+										},
+										"expires_in": {
+											"type": "integer",
+											"description": "Lifetime of the token in seconds."
+										}
+									},
+									"required": [
+										"access_token",
+										"token_type",
+										"expires_in"
+									]
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"access_token": "a492954ebad2187063fa5e09854bfd8222ad3fc3",
+											"token_type": "Bearer",
+											"expires_in": 7200
+										}
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "`invalid_request` or `unsupported_grant_type`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"error_description": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									]
+								},
+								"examples": {
+									"Missing grant_type": {
+										"value": {
+											"error": "invalid_request",
+											"error_description": "Missing grant_type parameter."
+										}
+									},
+									"Keys sent twice": {
+										"value": {
+											"error": "invalid_request",
+											"error_description": "Send the credentials in the Authorization header or in the body, not both."
+										}
+									},
+									"Wrong Content-Type": {
+										"value": {
+											"error": "invalid_request",
+											"error_description": "The Content-Type must be application/x-www-form-urlencoded."
+										}
+									},
+									"Wrong grant_type": {
+										"value": {
+											"error": "unsupported_grant_type",
+											"error_description": "Expected grant_type client_credentials."
+										}
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "`invalid_client`: wrong or missing keys, or blocked account.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"error_description": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									]
+								},
+								"examples": {
+									"Wrong keys": {
+										"value": {
+											"error": "invalid_client",
+											"error_description": "Invalid clientId or clientSecret."
+										}
+									},
+									"Missing keys": {
+										"value": {
+											"error": "invalid_client",
+											"error_description": "Missing or invalid client credentials."
+										}
+									}
+								}
+							}
+						},
+						"headers": {
+							"WWW-Authenticate": {
+								"schema": {
+									"type": "string"
+								},
+								"description": "Basic realm=\"Dataprius API\""
+							}
+						}
+					},
+					"413": {
+						"description": "Request body larger than 100 KB.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"error_description": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									]
+								},
+								"examples": {
+									"Body too large": {
+										"value": {
+											"error": "invalid_request",
+											"error_description": "Request body too large. Maximum 100 KB."
+										}
+									}
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: wait before trying again.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"error_description": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									]
+								},
+								"examples": {
+									"Too many requests": {
+										"value": {
+											"error": "temporarily_unavailable",
+											"error_description": "Too many requests."
+										}
+									}
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Server side problem: try again later.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"error_description": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									]
+								},
+								"examples": {
+									"Server error": {
+										"value": {
+											"error": "server_error",
+											"error_description": "Internal Server Error."
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
 			"get": {
-				"summary": "Get access token",
+				"summary": "Get access token (older way)",
 				"operationId": "get-oauth-token",
 				"tags": [
 					"Authentication"
@@ -141,7 +432,7 @@
 						"$ref": "#/components/responses/500-Server-error"
 					}
 				},
-				"description": "Gets an access token (OAuth2) using the account's API keys (`clientId` and `clientSecret`).\n\n**How to get the keys:** in the Dataprius desktop app go to Start -> Configuration -> API Keys. Any user of the account (administrator or colleague) can request their keys there.\n\nIf you do not have a Dataprius account, download the Free Version: https://dataprius.com/en/downloads.html (en español: https://dataprius.com/descargas.html)\n\n**Basic authorization:** send `Authorization: Basic <credentials>`, where credentials is `base64(clientId + \":\" + clientSecret)` (URL-safe base64).\n\n**Token validity:** the `access_token` is valid for 2 hours. `created_at` and `expires_in` are Unix timestamps in milliseconds. `expires_in` is the moment the token expires (`created_at` + 2 hours), not a duration.\n\n**Refresh the token:** call this same endpoint with the same Basic header and a JSON body `{\"grant_type\": \"refresh_token\", \"refresh_token\": \"<refresh_token>\"}`. The response is a new token pair. Each `refresh_token` can be used only once: when used, the previous `refresh_token` and `access_token` stop working. If it expired or was already used, the API returns 401 with `REFRESH_EXPIRED`; request a new token with your keys.\n\nUse the returned `access_token` as `Authorization: Bearer <access_token>` in all other requests.",
+				"description": "Older way to get an access token, kept for compatibility. For new integrations use `POST /oauth/token`. This one also returns a `refresh_token`, and its `expires_in` is a timestamp in milliseconds.\n\n**How to get the keys:** in the Dataprius desktop app go to Start -> Configuration -> API Keys. Any user of the account (administrator or colleague) can request their keys there.\n\nIf you do not have a Dataprius account, download the Free Version: https://dataprius.com/en/downloads.html (en español: https://dataprius.com/descargas.html)\n\n**Basic authorization:** send `Authorization: Basic <credentials>`, where credentials is `base64(clientId + \":\" + clientSecret)` (URL-safe base64).\n\n**Token validity:** the `access_token` is valid for 2 hours. `created_at` and `expires_in` are Unix timestamps in milliseconds. `expires_in` is the moment the token expires (`created_at` + 2 hours), not a duration.\n\n**Refresh the token:** call this same endpoint with the same Basic header and a JSON body `{\"grant_type\": \"refresh_token\", \"refresh_token\": \"<refresh_token>\"}`. The response is a new token pair. Each `refresh_token` can be used only once: when used, the previous `refresh_token` and `access_token` stop working. If it expired or was already used, the API returns 401 with `REFRESH_EXPIRED`; request a new token with your keys.\n\nUse the returned `access_token` as `Authorization: Bearer <access_token>` in all other requests.",
 				"requestBody": {
 					"required": false,
 					"description": "Only to refresh a token. Omit it to get a new token with the Basic credentials.",
@@ -4122,12 +4413,22 @@
 			"basicAuth": {
 				"type": "http",
 				"scheme": "basic",
-				"description": "Only for GET /oauth/token. The credentials are base64(clientId:clientSecret) in URL-safe mode."
+				"description": "Only for /oauth/token (POST and GET). The credentials are base64(clientId:clientSecret)."
 			},
 			"bearerAuth": {
 				"type": "http",
 				"scheme": "bearer",
-				"description": "The access_token returned by GET /oauth/token. It is valid for 2 hours."
+				"description": "The access_token returned by /oauth/token. It is valid for 2 hours."
+			},
+			"oauth2": {
+				"type": "oauth2",
+				"description": "OAuth 2.0 client credentials with your clientId and clientSecret.",
+				"flows": {
+					"clientCredentials": {
+						"tokenUrl": "https://api.v2.dataprius.com/oauth/token",
+						"scopes": {}
+					}
+				}
 			}
 		},
 		"responses": {
@@ -4386,6 +4687,14 @@
 								}
 							}
 						}
+					}
+				},
+				"headers": {
+					"WWW-Authenticate": {
+						"schema": {
+							"type": "string"
+						},
+						"description": "On token errors: `Bearer realm=\"Dataprius API\"`, with `error=\"invalid_token\"` when the token is wrong or expired."
 					}
 				}
 			},
